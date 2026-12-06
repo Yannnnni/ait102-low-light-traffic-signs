@@ -137,6 +137,23 @@ def load_arrays(records: list[Record]) -> tuple[np.ndarray, np.ndarray]:
 
     return images, labels
 
+def export_split_csvs(splits: dict[str, list[Record]], data_dir: str | Path) -> Path:
+    """Write one CSV per split with image paths and class IDs."""
+    root = Path(data_dir)
+    output = root / "splits"
+    output.mkdir(parents=True, exist_ok=True)
+
+    for split in SPLIT_NAMES:
+        with (output / f"{split}.csv").open("w", encoding="utf-8", newline="") as file:
+            writer = csv.writer(file, lineterminator="\n")
+            writer.writerow(("image_path", "class_id"))
+            writer.writerows(
+                (path.relative_to(root).as_posix(), class_id)
+                for path, class_id in splits[split]
+            )
+
+    return output
+
 
 def export_samples(records: list[Record], output_dir: str | Path) -> int:
     """Export one original and one model-input PNG per available class."""
@@ -171,6 +188,8 @@ def main() -> None:
     for split, records in splits.items():
         print(f"{split}: {len(records):,} images")
 
+    split_dir = export_split_csvs(splits, args.data_dir)
+    print(f"Split manifests written to {split_dir}")
     count = export_samples(splits["train"], args.samples)
     print(f"{count} of {len(names)} classes exported to {args.samples}")
 
