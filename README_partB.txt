@@ -1,4 +1,4 @@
-Part B: CNN Model Training (Only Training, No Test Evaluation)
+Part B: CNN Model Training 
 
 Required files (same directory):
 - data_utils.py  (Part A: dataset split, load_splits, load_arrays)
