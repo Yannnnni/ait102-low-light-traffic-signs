@@ -1,0 +1,7 @@
+split,brightness_pct,model,correct,total,accuracy_pct,difference_pp
+test,100,Baseline CNN,12336,12622,97.73411504,-1.39439075
+test,100,Brightness-Augmented CNN,12160,12622,96.33972429,-1.39439075
+test,70,Baseline CNN,12286,12622,97.3379813,-0.91903026
+test,70,Brightness-Augmented CNN,12170,12622,96.41895104,-0.91903026
+test,50,Baseline CNN,12132,12622,96.1178894,-0.03961337
+test,50,Brightness-Augmented CNN,12127,12622,96.07827603,-0.03961337
