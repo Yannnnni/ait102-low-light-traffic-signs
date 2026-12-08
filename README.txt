@@ -1,231 +1,244 @@
-AIT102 GROUP PROJECT - LOW-LIGHT TRAFFIC SIGN RECOGNITION
-==========================================================
-Course : AIT102 Python and TensorFlow Programming (XMUM, 202609)
-Topic  : German traffic sign recognition under reduced brightness
-Program: main.py - interactive desktop demo (Part E)
+LOW-LIGHT TRAFFIC SIGN RECOGNITION
+AIT102 group project
 
---------------------------------------------------------------------------------
+This folder contains a small desktop program that recognises German traffic
+signs and compares two trained models when the picture gets darker. It is the
+runnable part of our group project; the training scripts and the evaluation
+script are here as well, so the whole project can be checked from one folder.
+
+
 1. WHAT THE PROGRAM DOES
---------------------------------------------------------------------------------
-The program recognises German traffic signs (GTSRB, 43 classes) and shows how
-two different CNNs behave when the picture gets darker.
+--------------------------------------------------------------------------
+The program shows one traffic sign photo at a time and asks two models what it
+is: a baseline CNN and a second CNN that was trained with randomly darkened
+images. A slider changes the brightness of the picture from 100% down to 50%,
+and both models are asked again on the darkened version. The predictions appear
+side by side, so it is easy to see whether the extra training helped.
 
-Select an image, move the brightness slider from 100% down to 50%, and the two
-models are asked to classify exactly the same picture at the same brightness:
+A second tab shows the numbers from the evaluation run: accuracy of both models
+at 100%, 70% and 50% brightness, together with the charts and a few example
+errors. The numbers are read from the CSV files, not typed into the code.
 
-    left panel  - Baseline CNN                (trained by member B)
-    right panel - Brightness-Augmented CNN    (trained by member C)
 
-For every image the window shows the predicted sign, the confidence, the three
-most likely classes and whether the prediction is correct (when the ground
-truth is known). A second tab shows the evaluation that member D ran on the
-official GTSRB test set, so the numbers seen during the demo and the numbers in
-the report come from the same source.
+2. WHAT YOU NEED
+--------------------------------------------------------------------------
+Hardware and system
+    A normal laptop is enough. The program runs on the CPU, no graphics card is
+    needed. After TensorFlow is installed the project takes about 2 GB of disk
+    space; TensorFlow itself is the large part.
 
-What the program demonstrates: at 100% brightness the two models are close; as
-the image is darkened the baseline loses accuracy while the model trained with
-random darkening keeps more of it.
+Python
+    Python 3.11 or 3.12. TensorFlow does not publish packages for 3.13 and
+    newer on every platform, so 3.12 is the safest choice.
 
---------------------------------------------------------------------------------
-2. WHAT YOU NEED (USER REQUIREMENTS)
---------------------------------------------------------------------------------
-To run the demo you need:
+Packages
+    Open a terminal in this folder and run:
 
-  * Windows, macOS or Linux with Python 3.11 or newer.
-  * The Python packages in requirements (section 3). TensorFlow is the large one.
-  * About 300 MB of free disk space for TensorFlow and the two model files.
-  * Nothing else: the trained models, the class names and sample images are
-    already inside this folder. You do NOT need to download GTSRB to run main.py.
+        python -m pip install tensorflow-cpu pillow numpy
 
-Your input:
+    On an Apple Silicon Mac the CPU-only package does not exist, so use:
 
-  * Any traffic sign photo in .png, .jpg, .jpeg, .bmp or .ppm format.
-  * The sign should be roughly centred and fill a good part of the picture;
-    small, heavily rotated or night-time photos are harder for a 32x32 model.
-  * The image is resized to 32x32 pixels internally, so a large photo is fine
-    but does not add detail - the preview looks soft for the same reason.
-  * If the file name follows Part A's convention "14_original.png"
-    (two-digit class ID + "_original"), the program also shows the ground truth
-    and marks each prediction as correct or wrong.
+        python -m pip install tensorflow pillow numpy
 
-Output you get:
+    (On Windows "python" may need to be "py". On macOS and Linux it is often
+    "python3".)
 
-  * The predicted sign name and class ID for both models.
-  * A confidence percentage and a Top-3 list for each model.
-  * A summary line saying whether the two models agree.
-  * The measured test-set accuracy for the current brightness (100%, 70%, 50%).
-  * A results tab with Part D's accuracy table, charts and example errors.
+You do not need the GTSRB dataset to run the program. The two trained models,
+the class names and 43 sample images are already inside this folder. The
+dataset is only needed if you want to retrain a model or run the evaluation
+again.
 
---------------------------------------------------------------------------------
+
 3. HOW TO RUN
---------------------------------------------------------------------------------
-Open a terminal in this folder (the folder that contains main.py) and run:
+--------------------------------------------------------------------------
+From this folder:
 
-    python -m pip install -r requirements.txt
     python main.py
 
-If "python" is not recognised, use "py main.py" on Windows or "python3 main.py"
-on macOS/Linux.
-
-Install manually if you prefer:
-
-    python -m pip install tensorflow-cpu==2.22.0 pillow numpy
-
-(Use "tensorflow" instead of "tensorflow-cpu" if you want GPU support. With
-tensorflow-cpu the program also runs on a laptop without a graphics card.)
-
-Optional arguments:
+There are three optional arguments:
 
     python main.py --image samples/14_original.png --brightness 70
     python main.py --self-test
 
---image       opens the program with that picture already loaded.
---brightness  starting brightness, 50 to 100.
---self-test   no window: loads both models, checks the preprocessing and the
-              brightness formula, prints predictions for one sample and exits.
-              Use this to confirm the installation in a few seconds.
+--image       opens the program with that picture already loaded
+--brightness  starting brightness, 50 to 100
+--self-test   opens no window. It loads both models, checks the preprocessing
+              and the brightness formula, prints the predictions for one
+              sample and exits. This is the quickest way to see whether the
+              installation works.
 
-The first start takes a few seconds because TensorFlow and both checkpoints are
-loaded; the status bar says "Loading the two checkpoints..." and then
-"Models ready". After that every prediction is immediate.
+Starting the program takes a few seconds the first time, because TensorFlow and
+both checkpoints have to be loaded. The status bar at the bottom says what is
+happening and changes to "Models ready" when the window is usable.
 
---------------------------------------------------------------------------------
+
 4. USING THE WINDOW
---------------------------------------------------------------------------------
-  Choose image...   pick any picture from your computer.
-  Random sample     load one of the 43 built-in GTSRB samples.
-  Brightness slider 50% to 100%, in steps of 5. The preview darkens immediately
-                    and both models are re-run on the darkened input.
-  Reset to 100%     back to the unchanged image.
-  Prediction tab    the two model cards described in section 1.
-  Evaluation tab    Part D's results (see section 7).
+--------------------------------------------------------------------------
+Choose image      pick any photo from the computer.
+Random sample     load one of the 43 built-in GTSRB samples.
+Brightness        drag the slider between 50% and 100%. The preview darkens at
+                  once and both models run again on the darker input.
+Reset to 100%     put the brightness back.
+Prediction tab    the two model cards.
+Evaluation tab    the results of the evaluation run.
 
-Keyboard shortcuts:
+Each card shows the most likely sign, how confident the model is, the three
+most likely classes and, when the file name contains the correct class, whether
+the prediction is right or wrong. The line under the two cards says whether the
+models agree. At 100%, 70% and 50% the bottom of each card also shows the
+accuracy that was measured on the test set at that brightness.
 
-    Left / Right arrow   brightness down / up by 5%
-    Ctrl + O             open an image
-    R                    random sample
+Keyboard shortcuts: Left and Right change the brightness by 5, Ctrl+O opens an
+image, R picks a random sample.
 
-The ticks under the slider mark 100%, 70% and 50% - the three levels that were
-measured in the evaluation. At those levels the bottom of each card shows the
-test-set accuracy for that exact brightness. Between them the card says that
-only those three levels were measured, because no number exists for other
-values.
 
---------------------------------------------------------------------------------
-5. PROJECT STRUCTURE
---------------------------------------------------------------------------------
-    main.py                  This program (Part E): window, prediction, results tab.
-    README.txt               This manual.
-    requirements.txt         Python packages needed to run the demo.
+5. WHAT IS IN THE FOLDER
+--------------------------------------------------------------------------
+    main.py                  the program described above
+    README.txt               this file
+    utils.py                 image preprocessing shared by everything
+    data_utils.py            reading GTSRB and building the data splits
+    class_names.json         the 43 class IDs and their sign names
+    samples/                 one original image per class, used by the demo
+    splits/                  train.csv, val.csv and test.csv manifests
+    model.py                 the baseline CNN architecture
+    train.py                 training script for the baseline model
+    models/base_cnn.keras    trained baseline checkpoint
+    models/enhanced_cnn.keras trained checkpoint of the darkened-image model
+    curves/                  training log and accuracy/loss curves
+    part_c/                  the brightness experiment script and its results
+    evaluate.py              evaluation and error analysis script
+    results/                 accuracy CSV, predictions, charts, example errors
+    docs/                    the separate notes each member wrote
 
-    utils.py                 Part A: shared preprocess(), 32x32 RGB in [0, 1].
-    data_utils.py            Part A: GTSRB loading and train/val/test split.
-    class_names.json         Part A: the 43 class IDs and their sign names.
-    samples/                 Part A: one original image per class (used by the demo).
-    splits/                  Part A: train.csv, val.csv, test.csv manifests.
+To run the demo only main.py, utils.py, class_names.json, samples/, models/ and
+results/ are needed. The other files are the rest of the project.
 
-    model.py                 Part B: build_base_cnn(), the baseline architecture.
-    train.py                 Part B: training script for the baseline model.
-    models/base_cnn.keras    Part B: trained baseline checkpoint (used by main.py).
-    models/enhanced_cnn.keras Part C: trained brightness-augmented checkpoint.
-    curves/                  Part B: training log and accuracy/loss curves.
 
-    evaluate.py              Part D: evaluation, error analysis, chart export.
-    results/                 Part D: accuracy CSV, per-image predictions,
-                             error analysis, charts and example errors.
-    docs/                    The original README of each part.
-    part_c/                  Part C's experiment script and its own results.
-
-Running the demo only needs: main.py, utils.py, class_names.json, samples/,
-models/ and results/. The other files are the rest of the group's work and are
-kept so the submission contains the complete project.
-
---------------------------------------------------------------------------------
 6. HOW THE PROGRAM WORKS
---------------------------------------------------------------------------------
-1. Part A's preprocess() opens the image, fixes the EXIF orientation, converts
-   it to RGB, resizes it to 32x32 and divides by 255. The result is a float32
-   array in [0, 1] - the same input the models were trained on.
-2. The brightness slider multiplies those pixels by percent / 100. This is the
-   identical formula used by Part C's experiment and Part D's evaluation, so a
-   picture at 50% in the window is the same input as a 50% row in the results.
-3. Both checkpoints receive the same array and return 43 probabilities. The
-   highest one is the prediction; the top three are listed with their scores.
-4. The results tab reads results/accuracy_summary.csv (test split only) and the
-   PNG charts written by Part D. Nothing is hard-coded, so re-running Part D
-   updates the window automatically.
-5. Model loading happens in a background thread so the window stays responsive;
-   errors such as a missing model file are reported in a dialog instead of a
-   crash.
+--------------------------------------------------------------------------
+The program is one file, main.py, built from small functions. A rough outline:
 
---------------------------------------------------------------------------------
+    load the class names  ->  load the two models in the background
+    ->  user picks an image  ->  preprocess it  ->  apply brightness
+    ->  run both models  ->  fill the two cards
+
+A few details that may be worth explaining.
+
+Reading and preparing the image. utils.preprocess() turns any photo into a
+32x32 RGB array with values between 0 and 1, because that is the input shape
+the models were trained on. The function accepts a file path, a PIL image or a
+numpy array, which is why the training scripts and the demo can share it.
+
+Brightness. The slider value is a percentage; the program multiplies every
+pixel by percent / 100. Since the pixels are already normalised to [0, 1], this
+is the same thing as darkening the photo, and it matches the formula used when
+the models were evaluated, so a 50% picture in the window is the same input
+that produced the 50% row in the results table.
+
+Where Python is used. The class names are stored in a dictionary that comes
+from class_names.json, so a class ID can be looked up directly instead of
+searching a list. The three best predictions are kept as a list of tuples and
+printed with a for loop. The slider value is snapped with if statements and a
+short after() delay, which stops the program from running the models dozens of
+times while the mouse is still moving. The model loading runs in a background
+thread, so the window does not freeze while TensorFlow starts, and the result
+is picked up by the main thread instead of being drawn from the worker. File
+handling uses with open(...) so files are closed properly, and try/except turns
+a missing model file into a message box instead of a crash. Each model card is
+an object of a small class, so the same code builds both cards.
+
+The evaluation tab does not calculate anything. It reads
+results/accuracy_summary.csv with the csv module, keeps the rows for the test
+split, and puts them into a table. The charts are the PNG files written by the
+evaluation script and are only displayed. If the evaluation is run again with
+new models, the window shows the new numbers without any code change.
+
+
 7. RESULTS SHOWN IN THE EVALUATION TAB
---------------------------------------------------------------------------------
-Official GTSRB test set, 12,622 images per brightness level (eight test images
-that are byte-identical to training images are excluded by Part D):
+--------------------------------------------------------------------------
+Official GTSRB test set, 12,622 images per brightness level. Eight test images
+that are byte-for-byte copies of training images are removed by the evaluation
+script, which is why the number is not 12,630.
 
-    Brightness   Baseline CNN   Augmented CNN   Difference
-    100%         97.73%         96.34%          -1.39 pp
-    70%          97.34%         96.42%          -0.92 pp
-    50%          96.12%         96.08%          -0.04 pp
+    brightness   baseline CNN   augmented CNN   difference
+    100%         97.73%         96.34%          -1.39 points
+    70%          97.34%         96.42%          -0.92 points
+    50%          96.12%         96.08%          -0.04 points
 
-Read this honestly: on this test set the baseline is slightly more accurate at
-every level, but the gap shrinks from 1.39 to 0.04 percentage points as the
-image gets darker. On Part C's 7,830 validation images the augmented model was
-better at 70% and 50% (+0.11 and +0.74 pp). The two runs use different image
-sets and different split sizes, which is why the report shows both.
+The baseline is slightly better on this test set at every brightness, but the
+gap closes as the image gets darker: the baseline loses 1.61 points between
+100% and 50%, the augmented model loses 0.26 points. On the 7,830 validation
+images used while training, the augmented model was better at 70% and 50%
+(+0.11 and +0.74 points). The two runs use different image sets, so we report
+both instead of claiming that one model is simply better.
 
-The tab also shows the three charts produced by Part D (accuracy comparison,
-accuracy trend, error distribution) and one representative error per category
-(corrected error, new error, both wrong). Click any chart to open it larger.
 
---------------------------------------------------------------------------------
 8. TROUBLESHOOTING
---------------------------------------------------------------------------------
+--------------------------------------------------------------------------
 "ModuleNotFoundError: No module named 'tensorflow'"
-    Install the packages from section 3 with the same Python that runs main.py.
+    The packages were installed for a different Python. Install them again with
+    the same command that starts the program, for example "py -3.12 -m pip
+    install tensorflow-cpu pillow numpy".
 
-"Model loading failed / Missing model file(s)"
-    models/base_cnn.keras and models/enhanced_cnn.keras must both be next to
-    main.py. Copy the whole project folder, not only main.py.
+"Model loading failed" or "Missing model file(s)"
+    models/base_cnn.keras and models/enhanced_cnn.keras must both be in the
+    models folder next to main.py. Copy the whole project folder, not only
+    main.py.
 
-The window opens but the picture looks blurry
-    Normal: the model input is 32x32 pixels and the preview is an upscaled copy.
+The picture looks blurry
+    The model input is 32x32 pixels, so the preview is an enlarged small image.
+    This is expected and is the same resizing the models were trained with.
 
 Predictions look wrong on a photo
-    The model only knows the 43 GTSRB classes and was trained on small, centred
-    German signs. Unusual angles, night photos or non-German signs can fail.
+    The models only know the 43 GTSRB classes and were trained on small, mostly
+    centred German signs. Unusual angles, night photos or other kinds of signs
+    can fail.
 
-"Could not load the models" on a very old TensorFlow
-    Use TensorFlow 2.16 or newer; the .keras files were saved with Keras 3.
+The window is too small or the text is too large
+    Resize the window; the layout follows the window size.
 
-Text is tiny or the window is too small on a high-DPI screen
-    Resize the window; the layout scales with it. The program asks Windows for
-    DPI awareness at start-up.
 
---------------------------------------------------------------------------------
-9. DATA AND CODE SOURCES
---------------------------------------------------------------------------------
-GTSRB dataset (German Traffic Sign Recognition Benchmark):
+9. WHERE THE DATA AND IDEAS CAME FROM
+--------------------------------------------------------------------------
+GTSRB dataset
     https://benchmark.ini.rub.de/gtsrb_news.html
-    Archives used by Part A:
     https://sid.erda.dk/public/archives/daaeac0d7ce1152aea9b61d9f1e19370/
 
-CNN layer arrangement inspired by:
+CNN layer arrangement and training callbacks
     https://keras.io/examples/vision/image_classification_from_scratch/
     https://www.tensorflow.org/tutorials/images/cnn
     https://www.tensorflow.org/api_docs/python/tf/keras/callbacks/EarlyStopping
 
-All code in this folder was written by the group and adapted from the sources
-above; the files that follow a tutorial keep the URL in a comment.
+Tkinter interface, grid and place layout
+    https://docs.python.org/3/library/tkinter.html
+    https://docs.python.org/3/library/tkinter.ttk.html
+    https://tkdocs.com/tutorial/grid.html
 
---------------------------------------------------------------------------------
-10. GROUP WORK SPLIT
---------------------------------------------------------------------------------
-    A  data preparation  - data_utils.py, utils.py, class_names.json, splits/,
-                           samples/
-    B  baseline model    - model.py, train.py, models/base_cnn.keras, curves/
-    C  brightness model  - part_c/run_experiment.py, models/enhanced_cnn.keras
-    D  evaluation        - evaluate.py, results/
-    E  integration       - main.py, README.txt, requirements.txt, final package
+Pillow image handling (EXIF rotation, brightness, resizing)
+    https://pillow.readthedocs.io/en/stable/reference/ImageOps.html
+    https://pillow.readthedocs.io/en/stable/reference/ImageEnhance.html
+
+CSV files, argparse, threading, file dialogs
+    https://docs.python.org/3/library/csv.html
+    https://docs.python.org/3/library/argparse.html
+    https://docs.python.org/3/library/threading.html
+    https://docs.python.org/3/library/dialog.html
+
+Loading a saved Keras model
+    https://www.tensorflow.org/api_docs/python/tf/keras/models/load_model
+
+Each file keeps the URL next to the part that was adapted.
+
+
+10. HOW THE WORK WAS DIVIDED
+--------------------------------------------------------------------------
+Five people worked on this project:
+
+    data preparation     data_utils.py, utils.py, class_names.json, splits/,
+                         samples/
+    baseline model       model.py, train.py, models/base_cnn.keras, curves/
+    brightness model     part_c/, models/enhanced_cnn.keras
+    evaluation           evaluate.py, results/
+    integration          main.py, README.txt, combining the files, checking the
+                         relative paths and packing the final zip

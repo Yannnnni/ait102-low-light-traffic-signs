@@ -1,11 +1,11 @@
-"""AIT102 group project - interactive traffic sign demo (Part E).
+﻿"""AIT102 group project - interactive traffic sign demo.
 
-The program loads the two checkpoints trained by Part B and Part C, shows one
-image at a time, lets the user dim it, and prints both models' predictions side
-by side. The evaluation tab reads the CSV files and PNG charts written by
-Part D so the demo and the report show the same numbers.
+The program loads the two trained checkpoints, shows one image at a time, lets
+the user dim it, and prints both models' predictions side by side. A second tab
+reads the evaluation CSV files and charts, so the demo and the report show the
+same numbers.
 
-Run the program from the project folder:
+Run it from the project folder:
 
     python main.py
 
@@ -13,6 +13,26 @@ Optional arguments:
 
     python main.py --image samples/14_original.png --brightness 70
     python main.py --self-test          (no window, checks the pipeline)
+
+Sources for the ideas and code used in this file (the assignment asks for the
+URL of anything that was taken or adapted from somewhere else):
+
+    Tkinter widgets, grid and place geometry manager
+        https://docs.python.org/3/library/tkinter.html
+        https://tkdocs.com/tutorial/grid.html
+    ttk styles, notebook, treeview
+        https://docs.python.org/3/library/tkinter.ttk.html
+    File dialogs and message boxes
+        https://docs.python.org/3/library/dialog.html
+    Pillow image helpers (exif_transpose, ImageEnhance, resize)
+        https://pillow.readthedocs.io/en/stable/reference/ImageOps.html
+        https://pillow.readthedocs.io/en/stable/reference/ImageEnhance.html
+    Reading CSV files
+        https://docs.python.org/3/library/csv.html
+    Command line options
+        https://docs.python.org/3/library/argparse.html
+    Loading a saved Keras model
+        https://www.tensorflow.org/api_docs/python/tf/keras/models/load_model
 """
 
 from __future__ import annotations
@@ -27,7 +47,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageTk
+from PIL import Image, ImageEnhance, ImageOps, ImageTk
 
 from utils import IMAGE_SIZE, preprocess
 
@@ -41,7 +61,7 @@ BRIGHTNESS_MIN = 50
 BRIGHTNESS_MAX = 100
 BRIGHTNESS_STEP = 5
 DEFAULT_BRIGHTNESS = 100
-MEASURED_LEVELS = (100, 70, 50)  # the three levels evaluated by Part D
+MEASURED_LEVELS = (100, 70, 50)  # the three brightness levels used in the evaluation
 TOP_K = 3
 PREVIEW_SIZE = (340, 340)
 SAMPLE_NAME = re.compile(r"^(\d{2})_(?:original|preprocessed)\.png$", re.IGNORECASE)
@@ -68,7 +88,7 @@ FONT_BOLD = "Segoe UI Semibold"
 # Data helpers
 # --------------------------------------------------------------------------- #
 def load_class_names(path: Path = CLASS_NAMES_PATH) -> dict[int, str]:
-    """Return the 43 GTSRB class names produced by Part A."""
+    """Return the 43 GTSRB class names stored in class_names.json."""
     import json
 
     with path.open(encoding="utf-8") as file:
@@ -81,9 +101,9 @@ def load_class_names(path: Path = CLASS_NAMES_PATH) -> dict[int, str]:
 def adjust_brightness(image: np.ndarray, percent: int) -> np.ndarray:
     """Multiply preprocessed [0, 1] pixels by the brightness factor.
 
-    This mirrors Part C's ``evaluate_brightness`` and Part D's
-    ``apply_brightness`` so the demo shows exactly the condition that was
-    measured in ``results/accuracy_summary.csv``.
+    The two checkpoints were trained and evaluated with this same
+    multiplication, so a picture shown at 50% here is the exact input that the
+    rows in results/accuracy_summary.csv were measured on.
     """
     return image * np.float32(percent / 100)
 
@@ -97,7 +117,7 @@ def top_predictions(
 
 
 def ground_truth_from_filename(path: Path) -> int | None:
-    """Read the class ID from Part A's sample names such as 14_original.png."""
+    """Read the class ID from the sample names such as 14_original.png."""
     match = SAMPLE_NAME.match(path.name)
     if match is None:
         return None
@@ -238,12 +258,12 @@ class ModelCard(tk.Frame):
             pct_label.configure(text="")
 
     def set_footer(self, text: str) -> None:
-        """Show Part D's measured accuracy for the current brightness."""
+        """Show the measured accuracy for the current brightness."""
         self.footer_var.set(text)
 
 
 class EvaluationPanel(tk.Frame):
-    """Part D's results: accuracy table, charts and error examples."""
+    """Evaluation results: accuracy table, charts and error examples."""
 
     def __init__(self, master, class_names: dict[int, str]):
         super().__init__(master, bg=COLORS["bg"], padx=14, pady=10)
@@ -252,7 +272,7 @@ class EvaluationPanel(tk.Frame):
         self.columnconfigure(0, weight=1)
 
         tk.Label(
-            self, text="Part D evaluation · official GTSRB test set (12,622 images)",
+            self, text="Evaluation on the official GTSRB test set (12,622 images)",
             bg=COLORS["bg"], fg=COLORS["ink"], font=(FONT_BOLD, 12), anchor="w",
         ).grid(row=0, column=0, sticky="ew")
         tk.Label(
@@ -273,8 +293,8 @@ class EvaluationPanel(tk.Frame):
         )
         headings = {
             "brightness": "Brightness",
-            "baseline": "Baseline CNN (Part B)",
-            "augmented": "Brightness-Augmented CNN (Part C)",
+            "baseline": "Baseline CNN",
+            "augmented": "Brightness-Augmented CNN",
             "difference": "Difference (pp)",
             "images": "Images",
         }
@@ -287,7 +307,7 @@ class EvaluationPanel(tk.Frame):
         self._fill_table()
 
     def _fill_table(self) -> None:
-        """Read Part D's accuracy CSV and show the test rows."""
+        """Read the accuracy CSV and show the test rows."""
         path = RESULTS_DIR / "accuracy_summary.csv"
         if not path.is_file():
             return
@@ -478,7 +498,7 @@ class DemoApp:
         ).pack(anchor="w", padx=20, pady=(14, 0))
         tk.Label(
             header,
-            text="GTSRB · Baseline CNN vs Brightness-Augmented CNN · Part E interactive demo",
+            text="GTSRB · Baseline CNN vs Brightness-Augmented CNN · interactive demo",
             bg=COLORS["header"], fg=COLORS["header_muted"], font=(FONT, 9), anchor="w",
         ).pack(anchor="w", padx=20)
 
@@ -594,13 +614,16 @@ class DemoApp:
         self.scale.set(self.brightness)
         self.scale.grid(row=1, column=0, sticky="ew", padx=14, pady=(8, 2))
 
-        ticks = tk.Frame(card, bg=COLORS["card"])
+        ticks = tk.Frame(card, bg=COLORS["card"], height=18)
         ticks.grid(row=2, column=0, sticky="ew", padx=14)
-        for column, text in enumerate(("50%", "70%", "100%")):
-            ticks.columnconfigure(column, weight=1)
+        ticks.grid_propagate(False)
+        # The scale runs from 50 to 100, so 70 belongs at 40% of its width.
+        for level, anchor in ((BRIGHTNESS_MIN, "nw"), (70, "n"), (BRIGHTNESS_MAX, "ne")):
+            position = (level - BRIGHTNESS_MIN) / (BRIGHTNESS_MAX - BRIGHTNESS_MIN)
             tk.Label(
-                ticks, text=text, bg=COLORS["card"], fg=COLORS["muted"], font=(FONT, 8),
-            ).grid(row=0, column=column, sticky="ew")
+                ticks, text=f"{level}%", bg=COLORS["card"], fg=COLORS["muted"],
+                font=(FONT, 8),
+            ).place(relx=position, rely=0, anchor=anchor)
         self.level_hint = tk.Label(
             card, text="", bg=COLORS["card"], fg=COLORS["muted"], font=(FONT, 8),
             anchor="w", wraplength=330, justify="left",
@@ -629,7 +652,7 @@ class DemoApp:
 
     # -- models ------------------------------------------------------------
     def _read_accuracy(self) -> dict[tuple[int, str], float]:
-        """Read Part D's test-set accuracy, keyed by (brightness, model)."""
+        """Read the measured test accuracy, keyed by (brightness, model)."""
         path = RESULTS_DIR / "accuracy_summary.csv"
         scores: dict[tuple[int, str], float] = {}
         if not path.is_file():
@@ -646,7 +669,7 @@ class DemoApp:
         """Describe the measured accuracy at the current brightness, if any."""
         score = self.accuracy.get((self.brightness, model))
         if score is None:
-            return "Part D measured 100%, 70% and 50% only."
+            return "Accuracy was measured at 100%, 70% and 50% only."
         return f"Test-set accuracy at {self.brightness}%: {score:.2f}%"
 
     def _load_models_async(self) -> None:
@@ -730,7 +753,10 @@ class DemoApp:
     def _load_image(self, path: Path) -> None:
         try:
             with Image.open(path) as opened:
-                image = opened.convert("RGB")
+                # Phone photos store the rotation in EXIF; apply it once here so
+                # the preview and the model input look the same way up.
+                # https://pillow.readthedocs.io/en/stable/reference/ImageOps.html
+                image = ImageOps.exif_transpose(opened).convert("RGB")
         except OSError as error:
             messagebox.showerror("Cannot open image", f"{path.name}\n{error}")
             return
@@ -842,13 +868,13 @@ def run_self_test() -> int:
     print(f"preprocess: {sample.name} -> {pixels.shape} {pixels.dtype} "
           f"range [{pixels.min():.2f}, {pixels.max():.2f}]")
 
-    from evaluate import apply_brightness  # Part D's function
+    from evaluate import apply_brightness  # the evaluation module's own formula
 
     for level in MEASURED_LEVELS:
         if not np.allclose(adjust_brightness(pixels, level), apply_brightness(pixels, level)):
             print(f"Brightness mismatch at {level}%")
             return 1
-    print("brightness: identical to Part D's apply_brightness at 100%, 70%, 50%")
+    print("brightness: identical to evaluate.apply_brightness at 100%, 70%, 50%")
 
     truth = ground_truth_from_filename(sample)
     for label, filename in (("baseline", "base_cnn.keras"),
@@ -873,7 +899,7 @@ def run_self_test() -> int:
 # --------------------------------------------------------------------------- #
 def main(argv: list[str] | None = None) -> int:
     """Parse the command line and either open the window or run the self-test."""
-    parser = argparse.ArgumentParser(description="Part E interactive demo.")
+    parser = argparse.ArgumentParser(description="Interactive traffic sign demo.")
     parser.add_argument("--image", type=Path, help="image shown at start-up")
     parser.add_argument("--brightness", type=int, default=DEFAULT_BRIGHTNESS,
                         help="starting brightness in percent (50-100)")
