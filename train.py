@@ -1,3 +1,5 @@
+# Callbacks usage adapted from TensorFlow API documentation
+# Source: https://www.tensorflow.org/api_docs/python/tf/keras/callbacks/EarlyStopping
 import argparse
 import sys
 import time
