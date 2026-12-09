@@ -1,5 +1,5 @@
-"""Compare B's saved GTSRB model with a model trained on darker images."""
-
+"""Compare B's model with a model trained on darker images."""
+import numpy as np
 import argparse
 import csv
 import hashlib
@@ -7,14 +7,10 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
-
-
 BRIGHTNESS_LEVELS = (1.0, 0.7, 0.5)
 DARKEN_PROBABILITY = 0.5
 DARKEN_MIN = 0.5
 DARKEN_MAX = 0.9
-
 
 def read_args():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -41,11 +37,9 @@ def read_args():
         parser.error(f"B's saved model was not found: {args.baseline}")
     return args
 
-
 def darkened_training_batches(images, labels, batch_size, seed):
-    """Shuffle once per epoch and draw a fresh multiplier for each image."""
+    """Shuffle the training images each epoch and randomly darken some of them."""
     import tensorflow as tf
-
     images = tf.convert_to_tensor(images)
     labels = tf.convert_to_tensor(labels)
     rng = tf.random.Generator.from_seed(seed)
@@ -62,8 +56,7 @@ def darkened_training_batches(images, labels, batch_size, seed):
             .batch(batch_size)
             .map(load_and_darken)
             .prefetch(1))
-
-
+    
 def evaluate_brightness(model, images, labels, batch_size):
     scores = []
     for factor in BRIGHTNESS_LEVELS:
@@ -73,11 +66,9 @@ def evaluate_brightness(model, images, labels, batch_size):
         scores.append({"brightness_pct": round(factor * 100), "correct": correct,
                        "total": len(labels), "accuracy_pct": 100 * correct / len(labels)})
     return scores
-
-
+    
 def save_comparison_plot(rows, path):
     import matplotlib.pyplot as plt
-
     x = np.arange(len(rows))
     fig, ax = plt.subplots(figsize=(8.5, 4.6), layout="constrained")
     for offset, key, label, color in [
@@ -95,10 +86,8 @@ def save_comparison_plot(rows, path):
     fig.savefig(path, dpi=170)
     plt.close(fig)
 
-
 def save_brightness_examples(images, labels, path):
     import matplotlib.pyplot as plt
-
     _, first_indices = np.unique(labels, return_index=True)
     positions = np.linspace(0, len(first_indices) - 1, min(5, len(first_indices)), dtype=int)
     example_indices = first_indices[positions]
@@ -117,10 +106,8 @@ def save_brightness_examples(images, labels, path):
     fig.savefig(path, dpi=170)
     plt.close(fig)
 
-
 def train_enhanced(part_b, args, records, x_val, y_val, output):
     import tensorflow as tf
-
     tf.keras.utils.set_random_seed(args.seed)
     x_train, y_train = part_b.load_split(records, "train")
     model = part_b.build_base_cnn(num_classes=part_b.NUM_CLASSES,
@@ -138,7 +125,6 @@ def train_enhanced(part_b, args, records, x_val, y_val, output):
                         callbacks=part_b.make_callbacks(), verbose=2)
     part_b.plot_history(history, output / "images" / "enhanced_training_curves.png")
     return int(np.argmax(history.history["val_accuracy"])) + 1
-
 
 def main():
     args = read_args()

@@ -107,6 +107,7 @@ def load_splits(data_dir: str | Path) -> dict[str, list[Record]]:
                 raise ValueError(
                     f"{csv_path}: unexpected track filename or label for {path.name}"
                 )
+                # Keep photos of one sign in the same split to avoid overlap.
             tracks[match.group(1)].append((path, label))
 
         track_ids = sorted(tracks)
@@ -136,7 +137,10 @@ def load_arrays(records: list[Record]) -> tuple[np.ndarray, np.ndarray]:
         labels[index] = label
 
     return images, labels
+"""Save one CSV per split under data_dir/splits.
 
+    Image paths start at data_dir so the CSVs work on another computer.
+"""
 def export_split_csvs(splits: dict[str, list[Record]], data_dir: str | Path) -> Path:
     """Write one CSV per split with image paths and class IDs."""
     root = Path(data_dir)
@@ -184,7 +188,15 @@ def main() -> None:
 
     names = load_class_names()
     splits = load_splits(args.data_dir)
+    """Return train, validation, and test lists of (image path, class ID) pairs.
 
+    The full training archive uses Final_Training/Images. The smaller
+    GTSRB-Training_fixed.zip archive uses Training. Choose one archive per
+    data directory so everyone runs the split on the same source images.
+
+    Within each class, assign about 20% of the tracks to validation using
+    seed 42. Read the official test set separately from GT-final_test.csv.
+    """
     for split, records in splits.items():
         print(f"{split}: {len(records):,} images")
 

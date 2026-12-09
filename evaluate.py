@@ -125,11 +125,12 @@ def verify_test_manifest(manifests, class_names, data_root):
     test = manifests["test"]
     if set(test.values()) != set(class_names):
         raise ValueError("The Part A test manifest must cover all class IDs.")
+    # *** Keep test image paths separate from training and validation. ***
     for split in ("train", "val"):
         overlap = set(test).intersection(manifests[split])
         if overlap:
             raise ValueError(f"Test and {split} overlap: {min(overlap)}")
-    # Accept the annotation locations supported by A's data loader.
+    # *** Look for the official labels where Part A's data loader looks for them. ***
     sample_path = data_root / next(iter(test))
     folders = (data_root, data_root / "GTSRB", sample_path.parent, sample_path.parent.parent)
     annotation_files = {folder / "GT-final_test.csv" for folder in folders}
@@ -160,7 +161,8 @@ def exclude_training_duplicates(records, data_root):
         with path.open("rb") as file:
             return file_digest(file, "sha256").digest()
 
-    # A derives both training and validation from this release.
+    # *** Use the full release because Part A takes both training and validation images from it. ***
+    # *** Compare file contents so renamed copies do not slip into the test set. ***
     training_hashes = {sha256(path) for paths in full_releases for path in paths}
     confirmed = []
     for record in records:
@@ -179,6 +181,7 @@ def load_preprocess(part_a):
     path = part_a / "utils.py"
     if not path.is_file():
         raise FileNotFoundError(f"Part A preprocessor not found: {path}")
+    # *** Reuse Part A's resizing and pixel scaling to match the models' expected inputs. ***
     spec = importlib.util.spec_from_file_location("ait102_part_a_utils", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -189,11 +192,13 @@ def apply_brightness(images, brightness_pct):
     """Scale A's normalized RGB data as in C's evaluate_brightness()."""
     if brightness_pct not in BRIGHTNESS_LEVELS:
         raise ValueError(f"Brightness must be one of {BRIGHTNESS_LEVELS}")
+    # *** Keep the original pixels at 100% and scale them down for lower brightness. ***
     return images if brightness_pct == 100 else images * np.float32(brightness_pct / 100)
 
 
 def classify_outcome(baseline_correct, augmented_correct):
     """Classify a pair of predictions by their agreement with ground truth."""
+    # *** Augmentation fixes an error when only the augmented model gets the image right. ***
     if baseline_correct:
         return "Both Correct" if augmented_correct else "New Error"
     return "Corrected Error" if augmented_correct else "Both Wrong"
@@ -208,6 +213,7 @@ def accuracy_pct(correct, total):
 
 def predict_ids(model, inputs, num_classes):
     """Take the top-1 class from one inference batch."""
+    # *** Turn off training behavior while getting one score per class. ***
     scores = np.asarray(model(inputs, training=False))
     if scores.shape != (len(inputs), num_classes) or not np.isfinite(scores).all():
         raise ValueError("Model returned an invalid batch of class scores.")
@@ -229,6 +235,7 @@ def evaluate_pairs(records, preprocess, models, class_names, split, batch_size=6
                 raise ValueError(f"Cannot decode {record.image_path}: {exc}") from exc
         images = np.stack(images)
         for level in BRIGHTNESS_LEVELS:
+            # *** Give both models the same batch and start each level from the original brightness. ***
             inputs = apply_brightness(images, level)
             baseline, augmented = (predict_ids(model, inputs, len(class_names)) for model in models)
             for record, base_id, aug_id in zip(batch, baseline, augmented, strict=True):
@@ -271,9 +278,11 @@ def summarize(predictions, records, split):
         both, corrected, new, wrong = (counts[name] for name in OUTCOMES)
         total = len(expected)
         net = corrected - new
+        # *** Check that the paired error counts agree with both models' correct totals. ***
         if (both + corrected + new + wrong != total or baseline != both + new
                 or augmented != both + corrected or net != augmented - baseline):
             raise ValueError(f"Error counts and accuracy disagree at {level}% brightness")
+        # *** Divide each model's correct count by the same image total for a fair comparison. ***
         for model, correct in zip(MODELS, (baseline, augmented), strict=True):
             accuracy_rows.append(dict(
                 split=split, brightness_pct=level, model=model, correct=correct, total=total,
@@ -315,6 +324,7 @@ def save_charts(output, accuracy_rows, error_rows, split):
     series = [[accuracy_by_model[model, level] for level in levels] for model in MODELS]
     error_by_level = {row["brightness_pct"]: row for row in error_rows}
 
+    # *** Keep axis labels and grid lines consistent across all three figures. ***
     def style_axis(ax, ylabel):
         ax.set(xlabel="Input brightness", ylabel=ylabel)
         ax.set_axisbelow(True)
@@ -350,7 +360,7 @@ def save_charts(output, accuracy_rows, error_rows, split):
             ax.set_xticks(positions, labels)
         else:
             lowest, highest = min(map(min, series)), max(map(max, series))
-            # Leave headroom for labels and avoid magnifying nearly identical scores.
+            # *** Leave room for labels and keep small differences in perspective. ***
             padding = max(0.5, (highest - lowest) * 0.35)
             lower, upper = max(0, lowest - padding), min(100, highest + padding)
             ax.set_ylim(lower, upper)
@@ -375,7 +385,7 @@ def save_charts(output, accuracy_rows, error_rows, split):
                           width=0.56, color=neutral_color)
     correct_ax.bar_label(bars, fmt=StrMethodFormatter("{x:,.0f}"), padding=4, color=text_color)
     correct_ax.set_title("Both Correct", color=text_color)
-    # The exclusive outcomes use the color of the model that classified the image correctly.
+    # *** When only one model gets the image right, use that model's color. ***
     error_labels = ("Corrected Error\nAugmented correct", "New Error\nBaseline correct", "Both Wrong")
     for index, (column, outcome, color) in enumerate(zip(
         OUTCOME_COLUMNS[1:], error_labels, (model_colors[1], model_colors[0], neutral_color),
@@ -436,6 +446,7 @@ def export_results(output, predictions, records, preprocess, split):
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".part_d_", dir=output) as temporary:
         stage = Path(temporary)
+        # *** Save individual predictions so readers can check the summary counts. ***
         write_csv(stage / "predictions.csv", PREDICTION_FIELDS, predictions)
         write_csv(stage / "accuracy_summary.csv", ACCURACY_FIELDS, accuracy_rows)
         write_csv(stage / "error_analysis.csv", ERROR_FIELDS, error_rows)
@@ -471,6 +482,7 @@ def run_evaluation(args):
     ):
         raise ValueError(f"{class_file} must name all 43 GTSRB classes.")
     split_dir = args.manifest_dir or part_a / "splits"
+    # *** The test run also reads the other lists to check for shared paths. ***
     needed = ("train", "val", "test") if args.split == "test" else ("val",)
     manifests = {split: read_manifest(split_dir / f"{split}.csv", class_names) for split in needed}
     manifest = manifests[args.split]
@@ -487,6 +499,7 @@ def run_evaluation(args):
 
     if baseline == augmented:
         raise ValueError("Provide two distinct model checkpoints.")
+    # *** Load the saved CNNs for prediction without setting up training. ***
     models = [tf.keras.models.load_model(path, compile=False) for path in (baseline, augmented)]
     for model, path in zip(models, (baseline, augmented), strict=True):
         if model.input_shape[1:] != (height, width, 3) or model.output_shape[1:] != (43,):

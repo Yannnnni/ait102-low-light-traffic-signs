@@ -1,22 +1,13 @@
-"""Base CNN for the GTSRB traffic sign project (team member B).
-
-Every image is a 32 x 32 RGB picture scaled to [0, 1] by utils.preprocess().
-The model returns one probability for each of the 43 German sign classes.
-
-The layer order follows the Keras image classification tutorial, adapted to
-the small 32 x 32 images of this dataset.
+# Code adapted from Keras official tutorials
 # Source: https://keras.io/examples/vision/image_classification_from_scratch/
 # Source: https://www.tensorflow.org/tutorials/images/cnn
-"""
-
 from tensorflow.keras import layers, models, optimizers
 
 IMAGE_SHAPE = (32, 32, 3)
 NUM_CLASSES = 43
 
-
+# Data augmentation: random transforms to avoid overfitting
 def build_augmentation() -> models.Sequential:
-    """Small random changes, so the model does not memorise single photos."""
     return models.Sequential(
         [
             layers.RandomRotation(0.06, fill_mode="nearest"),
@@ -27,9 +18,8 @@ def build_augmentation() -> models.Sequential:
         name="augmentation",
     )
 
-
+# Convolution block: 2 conv layers + pooling + dropout
 def _conv_block(x, filters: int, dropout: float, name: str):
-    """Two 3x3 convolutions, then pooling, then dropout."""
     x = layers.Conv2D(filters, 3, padding="same", use_bias=False, name=f"{name}_conv1")(x)
     x = layers.BatchNormalization(name=f"{name}_bn1")(x)
     x = layers.Activation("relu", name=f"{name}_relu1")(x)
@@ -42,18 +32,14 @@ def _conv_block(x, filters: int, dropout: float, name: str):
     x = layers.Dropout(dropout, name=f"{name}_drop")(x)
     return x
 
-
+# Build base CNN, output probabilities for 43 traffic sign classes
 def build_base_cnn(
     num_classes: int = NUM_CLASSES,
     image_shape: tuple = IMAGE_SHAPE,
     augmentation: bool = True,
     learning_rate: float = 1e-3,
 ) -> models.Model:
-    """Build and compile the base convolutional network.
-
-    Three convolution blocks shrink 32x32 -> 16x16 -> 8x8 -> 4x4, then a
-    fully connected head gives the class probabilities.
-    """
+   
     inputs = layers.Input(shape=image_shape, name="image")
     x = inputs
     if augmentation:

@@ -1,22 +1,5 @@
-"""Part B only - build and train the base CNN for GTSRB.
-
-Team member B is responsible for the model architecture and the training
-process, nothing else. This file therefore stops after training: it saves
-the best model and the training curves, and it does NOT touch the test set.
-The test set belongs to team member D, who loads this saved model with:
-
-    import tensorflow as tf
-    model = tf.keras.models.load_model("models/base_cnn.keras")
-
-Data comes from part A (data_utils.load_splits / load_arrays), so the split
-is exactly the same one part A wrote.
-
-Run it from the project folder:
-    python train_b_only.py
-    python train_b_only.py --epochs 25
-    python train_b_only.py --limit 2000 --epochs 1     (fast check only)
-"""
-
+# Callbacks usage adapted from TensorFlow API documentation
+# Source: https://www.tensorflow.org/api_docs/python/tf/keras/callbacks/EarlyStopping
 import argparse
 import sys
 import time
@@ -29,8 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from tensorflow.keras import callbacks as keras_callbacks
 
-# data_utils.py and utils.py live in the parent folder when this file is
-# placed inside partB/. Allowing both layouts means the file runs either way.
+# Adjust path so it can import data_utils from parent folder
 PROJECT_DIR = Path(__file__).resolve().parent
 if not (PROJECT_DIR / "data_utils.py").is_file():
     sys.path.insert(0, str(PROJECT_DIR.parent))
@@ -43,15 +25,14 @@ MODEL_DIR = PROJECT_DIR / "models"
 CURVE_DIR = PROJECT_DIR / "curves"
 MODEL_PATH = MODEL_DIR / "base_cnn.keras"
 
-# Source: https://www.tensorflow.org/api_docs/python/tf/keras/callbacks/EarlyStopping
+
 EARLY_STOP_PATIENCE = 6
 REDUCE_LR_PATIENCE = 3
 
 
 def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
     parser = argparse.ArgumentParser(
-        description="Train the base CNN on GTSRB (part B only, no test set)."
+        description="Train the base CNN on GTSRB."
     )
     parser.add_argument(
         "--data-dir",
@@ -83,11 +64,6 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_split(records: list, name: str, chunk_size: int = 4000) -> tuple:
-    """Turn (path, label) records into arrays, a few thousand images at a time.
-
-    Loading in chunks keeps the peak memory low and prints the progress, so a
-    slow hard disk does not look like a frozen program.
-    """
     width, height = IMAGE_SIZE
     images = np.empty((len(records), height, width, 3), dtype=np.float32)
     labels = np.empty(len(records), dtype=np.int64)
@@ -103,7 +79,6 @@ def load_split(records: list, name: str, chunk_size: int = 4000) -> tuple:
 
 
 def class_weights(labels: np.ndarray) -> dict:
-    """Give rare sign classes a bigger weight, the dataset is quite unbalanced."""
     counts = np.bincount(labels, minlength=NUM_CLASSES).astype(np.float64)
     counts[counts == 0] = 1.0
     weights = len(labels) / (NUM_CLASSES * counts)
@@ -111,7 +86,6 @@ def class_weights(labels: np.ndarray) -> dict:
 
 
 def make_callbacks() -> list:
-    """Save the best model and stop when the validation score stops growing."""
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     CURVE_DIR.mkdir(parents=True, exist_ok=True)
     return [
@@ -139,7 +113,6 @@ def make_callbacks() -> list:
 
 
 def plot_history(history, output_path: Path) -> None:
-    """Draw the accuracy and the loss curves of train and validation."""
     epochs = range(1, len(history.history["loss"]) + 1)
 
     figure, axes = plt.subplots(1, 2, figsize=(11, 4))
@@ -165,7 +138,6 @@ def plot_history(history, output_path: Path) -> None:
 
 
 def main() -> None:
-    """Load the data and train the model. The test set is left to member D."""
     args = parse_args()
     data_dir = Path(args.data_dir)
     if not data_dir.is_absolute():
@@ -227,7 +199,6 @@ def main() -> None:
     print(f"best validation accuracy : {best_val * 100:.2f}%")
     print(f"model saved to           : {MODEL_PATH}")
     print(f"curves saved to          : {CURVE_DIR / 'base_training_curves.png'}")
-    print("the test set is not used here, part D evaluates the saved model")
     print("=" * 60)
 
 
