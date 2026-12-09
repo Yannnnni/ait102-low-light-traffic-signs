@@ -1,22 +1,3 @@
-"""Part B only - build and train the base CNN for GTSRB.
-
-Team member B is responsible for the model architecture and the training
-process, nothing else. This file therefore stops after training: it saves
-the best model and the training curves, and it does NOT touch the test set.
-The test set belongs to team member D, who loads this saved model with:
-
-    import tensorflow as tf
-    model = tf.keras.models.load_model("models/base_cnn.keras")
-
-Data comes from part A (data_utils.load_splits / load_arrays), so the split
-is exactly the same one part A wrote.
-
-Run it from the project folder:
-    python train_b_only.py
-    python train_b_only.py --epochs 25
-    python train_b_only.py --limit 2000 --epochs 1     (fast check only)
-"""
-
 import argparse
 import sys
 import time
@@ -29,8 +10,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from tensorflow.keras import callbacks as keras_callbacks
 
-# data_utils.py and utils.py live in the parent folder when this file is
-# placed inside partB/. Allowing both layouts means the file runs either way.
+# Adjust path so it can import data_utils from parent folder
 PROJECT_DIR = Path(__file__).resolve().parent
 if not (PROJECT_DIR / "data_utils.py").is_file():
     sys.path.insert(0, str(PROJECT_DIR.parent))
@@ -43,7 +23,7 @@ MODEL_DIR = PROJECT_DIR / "models"
 CURVE_DIR = PROJECT_DIR / "curves"
 MODEL_PATH = MODEL_DIR / "base_cnn.keras"
 
-# Source: https://www.tensorflow.org/api_docs/python/tf/keras/callbacks/EarlyStopping
+
 EARLY_STOP_PATIENCE = 6
 REDUCE_LR_PATIENCE = 3
 
