@@ -1,4 +1,0 @@
-split,brightness_pct,total,both_correct,corrected_errors,new_errors,both_wrong,baseline_correct,augmented_correct,net_corrected
-test,100,12622,12076,84,260,202,12336,12160,-176
-test,70,12622,12058,112,228,224,12286,12170,-116
-test,50,12622,11910,217,222,273,12132,12127,-5
