@@ -1,3 +1,6 @@
+# Code adapted from Keras official tutorials
+# Source: https://keras.io/examples/vision/image_classification_from_scratch/
+# Source: https://www.tensorflow.org/tutorials/images/cnn
 from tensorflow.keras import layers, models, optimizers
 
 IMAGE_SHAPE = (32, 32, 3)
