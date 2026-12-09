@@ -8,7 +8,6 @@ NUM_CLASSES = 43
 
 # Data augmentation: random transforms to avoid overfitting
 def build_augmentation() -> models.Sequential:
-    """Small random changes, so the model does not memorise single photos."""
     return models.Sequential(
         [
             layers.RandomRotation(0.06, fill_mode="nearest"),
@@ -21,7 +20,6 @@ def build_augmentation() -> models.Sequential:
 
 # Convolution block: 2 conv layers + pooling + dropout
 def _conv_block(x, filters: int, dropout: float, name: str):
-    """Two 3x3 convolutions, then pooling, then dropout."""
     x = layers.Conv2D(filters, 3, padding="same", use_bias=False, name=f"{name}_conv1")(x)
     x = layers.BatchNormalization(name=f"{name}_bn1")(x)
     x = layers.Activation("relu", name=f"{name}_relu1")(x)
