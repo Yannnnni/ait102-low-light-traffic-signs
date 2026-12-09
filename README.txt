@@ -123,7 +123,7 @@ The program is one file, main.py, built from small functions. A rough outline:
     ->  user picks an image  ->  preprocess it  ->  apply brightness
     ->  run both models  ->  fill the two cards
 
-A few details that may be worth explaining.
+A few notes on how it is put together.
 
 Reading and preparing the image. utils.preprocess() turns any photo into a
 32x32 RGB array with values between 0 and 1, because that is the input shape
@@ -136,17 +136,18 @@ is the same thing as darkening the photo, and it matches the formula used when
 the models were evaluated, so a 50% picture in the window is the same input
 that produced the 50% row in the results table.
 
-Where Python is used. The class names are stored in a dictionary that comes
-from class_names.json, so a class ID can be looked up directly instead of
-searching a list. The three best predictions are kept as a list of tuples and
-printed with a for loop. The slider value is snapped with if statements and a
-short after() delay, which stops the program from running the models dozens of
-times while the mouse is still moving. The model loading runs in a background
-thread, so the window does not freeze while TensorFlow starts, and the result
-is picked up by the main thread instead of being drawn from the worker. File
-handling uses with open(...) so files are closed properly, and try/except turns
-a missing model file into a message box instead of a crash. Each model card is
-an object of a small class, so the same code builds both cards.
+Python from the course is used all over the file. The class names are stored in
+a dictionary that comes from class_names.json, so a class ID can be looked up
+directly instead of searching a list. The three best predictions are kept as a
+list of tuples and printed with a for loop. The slider value is snapped with if
+statements and a short after() delay, which stops the program from running the
+models dozens of times while the mouse is still moving. The model loading runs
+in a background thread, so the window does not freeze while TensorFlow starts,
+and the result is picked up by the main thread instead of being drawn from the
+worker. File handling uses with open(...) so files are closed properly, and
+try/except turns a missing model file into a message box instead of a crash.
+Each model card is an object of a small class, so the same code builds both
+cards.
 
 The evaluation tab does not calculate anything. It reads
 results/accuracy_summary.csv with the csv module, keeps the rows for the test

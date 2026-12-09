@@ -39,7 +39,7 @@ The default test run raises an error for missing files, invalid labels, duplicat
 python D/evaluate.py --project-root ./extracted_abc --data-root ./data_full --split val --validation-reason "Official test images unavailable" --output ./validation_results
 ```
 
-The plots are titled **Validation Evaluation**, and the CSVs use `split=val`. To use the 7,830 validation images from Part C, pass the corresponding full Part A validation manifest with `--manifest-dir`. Part A's bundled earlier manifest lists 5,280 validation images and may use a different training directory name.
+Validation plot titles include **(Validation)**. The three core CSVs use `split=val`. To use the 7,830 validation images from Part C, pass the corresponding full Part A validation manifest with `--manifest-dir`. Part A's bundled earlier manifest lists 5,280 validation images and may use a different training directory name.
 
 ## Test set and reproducibility
 
@@ -62,7 +62,7 @@ Part D calls Part A's `utils.py::preprocess` directly. It applies EXIF orientati
 | 70% | 97.3380% | 96.4190% | −0.9190 | 112 | 228 |
 | 50% | 96.1179% | 96.0783% | −0.0396 | 217 | 222 |
 
-`brightness_accuracy.png` uses a 0–100% accuracy axis and labels each plotted value. The baseline has higher accuracy at all three levels. From 100% to 50% brightness, baseline accuracy falls by 1.6162 percentage points and augmented accuracy falls by 0.2614 percentage points. At 50%, the models are closest. The augmented model gets five fewer images correct.
+`brightness_accuracy.png` uses a labeled, data-dependent accuracy axis and labels each plotted value. The baseline has higher accuracy at all three levels. From 100% to 50% brightness, baseline accuracy falls by 1.6162 percentage points and augmented accuracy falls by 0.2614 percentage points. At 50%, the models are closest. The augmented model gets five fewer images correct.
 
 Part C observed gains at 70% and 50% brightness on its 7,830 validation images. Part D uses a separate official test set and the same preprocessing, brightness factors, and accuracy calculation. Differences in images and class composition, as well as the use of validation data for checkpoint selection, can affect how results compare across these splits.
 
@@ -73,12 +73,19 @@ Part C observed gains at 70% and 50% brightness on its 7,830 validation images. 
 | `results/accuracy_summary.csv` | Six rows keyed by `(split, brightness_pct, model)`. `correct` and `total` are image counts, and `accuracy_pct` is on the 0–100 scale. `difference_pp` contains augmented accuracy minus baseline accuracy in percentage points and is repeated for both rows at the same brightness. |
 | `results/predictions.csv` | One row per `(split, brightness_pct, image_path)`, with the true class, both predicted classes, two binary correctness fields, and the paired outcome. Image paths are relative to the GTSRB data root. |
 | `results/error_analysis.csv` | Three rows keyed by `(split, brightness_pct)`. The paired outcome counts are `both_correct`, `corrected_errors`, `new_errors`, and `both_wrong`. `net_corrected` equals corrected errors minus new errors and augmented correct predictions minus baseline correct predictions. |
-| `results/accuracy_comparison.png` | Side-by-side model accuracies at all three brightness levels. |
-| `results/brightness_accuracy.png` | Model accuracy trends on a full 0–100% scale, with accuracy labels at each brightness level. |
-| `results/error_distribution.png` | Counts for images both models classified correctly and the three remaining paired outcomes. |
+| `results/brightness_accuracy.png` | Overall accuracy at 50%, 70%, and 100% brightness. The vertical scale is zoomed and points are labeled to four decimal places. |
+| `results/error_distribution.png` | Error Pattern Heatmap. Each cell gives the exact image count. Darker shading indicates a higher count within the same outcome row. |
+| `results/per_class_accuracy.csv` | Per-class totals, correct counts, and accuracy (%) for each model at each brightness. Join `brightness` to `brightness_pct`. The class name comes from the true label in predictions, originally read from Part A’s `class_names.json`. The split is inherited from the source results directory. |
+| `results/per_class_accuracy.png` | The ten classes with the lowest baseline accuracy at 50% brightness, ordered by baseline accuracy and then class ID. Paired bars share a 0–100% axis. |
 | `results/error_examples/` | The first observed example in manifest order for each error category and brightness level. Each figure displays a real model input with its ground-truth class, both predicted classes, brightness, and relative image path. |
 
-For Part E, filter the CSVs to `split=test` to present the final results. Use `brightness_pct` to align the plots and tables, and label `difference_pp` in percentage points. Display the PNG files directly and use the per-image CSV to look up predictions or error examples. To rerun Part D from Python, import `main` from `D.evaluate` and pass the same argument list you would pass to the CLI. For image previews, call Part A's `preprocess` first, then call `D.evaluate.apply_brightness(image, 70)` for 70% brightness. The supported values are `100`, `70`, and `50`.
+To refresh just the three figures and the derived class CSV from the saved core CSVs, run this command from the directory containing `D/`. It requires NumPy and Matplotlib only.
+
+```bash
+python -c "from D.evaluate import refresh_reports; refresh_reports('D/results')"
+```
+
+For Part E, filter the three core CSVs to `split=test` to present the final results. Use `brightness_pct` to align the plots and tables, and label `difference_pp` in percentage points. Display the PNG files directly and use the per-image CSV to look up predictions or error examples. To rerun Part D from Python, import `main` from `D.evaluate` and pass the same argument list you would pass to the CLI. For image previews, call Part A's `preprocess` first, then call `D.evaluate.apply_brightness(image, 70)` for 70% brightness. The supported values are `100`, `70`, and `50`.
 
 ## Tests
 

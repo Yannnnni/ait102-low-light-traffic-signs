@@ -305,107 +305,157 @@ def write_csv(path, fields, rows):
         writer.writerows(rows)
 
 
-def save_charts(output, accuracy_rows, error_rows, split):
-    """Render the requested accuracy comparison, trend, and error counts."""
+def refresh_reports(output):
+    """Rebuild derived reports from the three saved CSVs without running either CNN."""
+    output = Path(output)
+
+    def read_rows(filename):
+        with (output / filename).open(encoding="utf-8", newline="") as source:
+            return list(csv.DictReader(source))
+
+    accuracy = read_rows("accuracy_summary.csv")
+    errors = read_rows("error_analysis.csv")
+    predictions = read_rows("predictions.csv")
+    splits = {row["split"] for table in (accuracy, errors, predictions) for row in table}
+    if len(splits) != 1:
+        raise ValueError("Use CSV files from one evaluation split.")
+    split = splits.pop()
+
+    # *** Count each model's correct predictions within the same true class. ***
+    groups = {}
+    for row in predictions:
+        key = (int(row["brightness_pct"]), int(row["true_class_id"]))
+        group = groups.setdefault(key, dict(brightness=key[0], class_id=key[1],
+                                            class_name=row["true_class_name"], baseline_total=0,
+                                            baseline_correct=0, augmented_total=0, augmented_correct=0))
+        for model in ("baseline", "augmented"):
+            group[f"{model}_total"] += 1
+            group[f"{model}_correct"] += int(row[f"{model}_correct"])
+    classes = [groups[key] for key in sorted(groups)]
+    for row in classes:
+        for model in ("baseline", "augmented"):
+            row[f"{model}_accuracy"] = accuracy_pct(row[f"{model}_correct"], row[f"{model}_total"])
+    fields = ("brightness", "class_id", "class_name", "baseline_total", "baseline_correct",
+              "baseline_accuracy", "augmented_total", "augmented_correct", "augmented_accuracy")
+    with TemporaryDirectory(dir=output) as temporary:
+        stage = Path(temporary)
+        write_csv(stage / "per_class_accuracy.csv", fields, classes)
+        save_charts(stage, accuracy, errors, classes, split)
+        for path in stage.iterdir():
+            path.replace(output / path.name)
+    (output / "accuracy_comparison.png").unlink(missing_ok=True)
+
+
+def save_charts(output, accuracy_rows, error_rows, classes, split):
+    """Draw the three reports using saved percentages and paired prediction counts."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.ticker import MaxNLocator, PercentFormatter, StrMethodFormatter
+    from matplotlib.ticker import MaxNLocator
 
     levels = sorted(BRIGHTNESS_LEVELS)
     labels = [f"{level}%" for level in levels]
-    positions = np.arange(len(labels))
-    model_colors = ("#2563EB", "#F97316")
-    text_color = "#172033"
-    neutral_color = "#64748b"
+    colors = ("#628FD0", "#E9A15B")
+    model_labels = ("Baseline CNN", "Augmented CNN")
     suffix = " (Validation)" if split == "val" else ""
-    accuracy_by_model = {(row["model"], row["brightness_pct"]): row["accuracy_pct"]
-                         for row in accuracy_rows}
-    series = [[accuracy_by_model[model, level] for level in levels] for model in MODELS]
-    error_by_level = {row["brightness_pct"]: row for row in error_rows}
 
-    # *** Keep axis labels and grid lines consistent across all three figures. ***
-    def style_axis(ax, ylabel):
-        ax.set(xlabel="Input brightness", ylabel=ylabel)
-        ax.set_axisbelow(True)
-        ax.grid(axis="y", color="#e4e9f0", linewidth=0.8)
+    def finish(fig, ax, title, filename):
+        ax.set_title(title + suffix, fontsize=15, weight="semibold", pad=14, color="#253449")
         ax.spines[["top", "right"]].set_visible(False)
-        ax.spines[["bottom", "left"]].set_color("#a9b4c5")
-        ax.tick_params(axis="both", colors=text_color, length=3)
-
-    for filename, title in (
-        ("accuracy_comparison", "Model Accuracy Comparison"),
-        ("brightness_accuracy", "Accuracy Under Different Brightness Levels"),
-    ):
-        comparison = filename == "accuracy_comparison"
-        fig, ax = plt.subplots(figsize=(8.4, 4.5), layout="constrained")
-        for position, (model, values, color) in enumerate(zip(MODELS, series, model_colors)):
-            if comparison:
-                bars = ax.bar(positions + (position - 0.5) * 0.36, values, width=0.36,
-                              label=model, color=color)
-                ax.bar_label(bars, fmt="%.4f%%", padding=4, color=text_color)
-            else:
-                ax.plot(levels, values, marker=("o", "D")[position], markersize=(7, 5)[position],
-                        linewidth=2, label=model, color=color)
-                for index, (level, value) in enumerate(zip(levels, values)):
-                    other_value = series[1 - position][index]
-                    above = value > other_value or (value == other_value and position == 0)
-                    ax.annotate(f"{value:.4f}%", (level, value),
-                                xytext=(0, 15 if above else -8),
-                                textcoords="offset points", ha="center",
-                                va="bottom" if above else "top", color=text_color)
-        if comparison:
-            ax.set_ylim(0, 109)
-            ax.set_yticks(range(0, 101, 20))
-            ax.set_xticks(positions, labels)
-        else:
-            lowest, highest = min(map(min, series)), max(map(max, series))
-            # *** Leave room for labels and keep small differences in perspective. ***
-            padding = max(0.5, (highest - lowest) * 0.35)
-            lower, upper = max(0, lowest - padding), min(100, highest + padding)
-            ax.set_ylim(lower, upper)
-            ax.set_xlim(levels[0] - 5, levels[-1] + 5)
-            ax.set_xticks(levels, labels)
-            ax.yaxis.set_major_locator(MaxNLocator(nbins=6))
-            if lower > 0:
-                ax.text(0.99, 0.035, "Zoomed Y-axis", transform=ax.transAxes,
-                        ha="right", va="bottom", color=neutral_color, fontsize=9)
-        style_axis(ax, "Accuracy (%)")
-        if comparison:
-            ax.get_ygridlines()[-1].set_visible(False)
-        ax.yaxis.set_major_formatter(PercentFormatter(xmax=100))
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=2, frameon=False)
-        fig.suptitle(title + suffix, fontsize=16, fontweight="semibold", color=text_color)
-        fig.savefig(output / f"{filename}.png", dpi=240)
+        fig.savefig(output / filename, dpi=240)
         plt.close(fig)
 
-    fig, (correct_ax, error_ax) = plt.subplots(1, 2, figsize=(10, 4.6), layout="constrained",
-                                              width_ratios=(1, 1.45))
-    bars = correct_ax.bar(positions, [error_by_level[level]["both_correct"] for level in levels],
-                          width=0.56, color=neutral_color)
-    correct_ax.bar_label(bars, fmt=StrMethodFormatter("{x:,.0f}"), padding=4, color=text_color)
-    correct_ax.set_title("Both Correct", color=text_color)
-    # *** When only one model gets the image right, use that model's color. ***
-    error_labels = ("Corrected Error\nAugmented correct", "New Error\nBaseline correct", "Both Wrong")
-    for index, (column, outcome, color) in enumerate(zip(
-        OUTCOME_COLUMNS[1:], error_labels, (model_colors[1], model_colors[0], neutral_color),
-    )):
-        bars = error_ax.bar(positions + (index - 1) * 0.24,
-                            [error_by_level[level][column] for level in levels],
-                            width=0.21, color=color, label=outcome)
-        error_ax.bar_label(bars, fmt=StrMethodFormatter("{x:,.0f}"), padding=4,
-                           fontsize=9, color=text_color)
-    error_ax.set_title("At Least One Prediction Wrong", color=text_color)
-    error_ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=3,
-                    frameon=False, fontsize=9)
-    for ax in (correct_ax, error_ax):
-        style_axis(ax, "Images")
-        ax.set_xticks(positions, labels)
-        ax.margins(y=0.14)
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
-        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
-    fig.suptitle("Error Distribution by Brightness Level" + suffix, fontsize=16,
-                 fontweight="semibold", color=text_color)
+    values = {(row["model"], int(row["brightness_pct"])): float(row["accuracy_pct"])
+              for row in accuracy_rows}
+    fig, ax = plt.subplots(figsize=(8, 4.5), layout="constrained")
+    for index, model in enumerate(MODELS):
+        series = [values[model, level] for level in levels]
+        ax.plot(levels, series, marker=("o", "D")[index], markersize=(8, 5)[index],
+                linewidth=2.3, label=model_labels[index], color=colors[index])
+        for level, value in zip(levels, series):
+            other = values[MODELS[1 - index], level]
+            above = value > other or (value == other and index == 0)
+            ax.annotate(f"{value:.4f}%", (level, value), ha="center",
+                        va="bottom" if above else "top", xytext=(0, 8 if above else -8),
+                        textcoords="offset points", fontsize=9)
+    low, high = min(values.values()), max(values.values())
+    pad = max(0.5, (high - low) * 0.35)
+    ax.set(ylim=(max(0, low - pad), min(100, high + pad)), xlim=(44, 106),
+           xlabel="Input brightness", ylabel="Accuracy (%)")
+    ax.set_xticks(levels, labels)
+    ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
+    ax.grid(axis="y", color="#E3E7EB")
+    ax.text(0.99, 0.03, "Detail scale", transform=ax.transAxes, ha="right", color="#526175")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False)
+    finish(fig, ax, "Accuracy Under Different Brightness Levels", "brightness_accuracy.png")
+
+    save_error_heatmap(output, error_rows, split)
+
+    hardest = sorted((row for row in classes if row["brightness"] == 50),
+                     key=lambda row: (row["baseline_accuracy"], row["class_id"]))[:10]
+    fig, ax = plt.subplots(figsize=(9.5, 6.3), layout="constrained")
+    positions = np.arange(len(hardest))
+    for i, model in enumerate(("baseline", "augmented")):
+        bars = ax.barh(positions + (i - 0.5) * 0.36,
+                       [row[f"{model}_accuracy"] for row in hardest], height=0.34,
+                       label=model_labels[i], color=colors[i])
+        ax.bar_label(bars, fmt="%.1f%%", label_type="center", fontsize=8)
+    ax.set_yticks(positions, [fill(row["class_name"], 32) for row in hardest])
+    ax.invert_yaxis()
+    ax.set(xlim=(0, 100), xlabel="Accuracy (%)")
+    ax.set_axisbelow(True)
+    ax.grid(axis="x", color="#E3E7EB")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=2, frameon=False)
+    finish(fig, ax, "Per-Class Accuracy at 50% Brightness", "per_class_accuracy.png")
+
+
+def save_error_heatmap(output, error_rows, split):
+    """Plot paired outcome counts and their share of each brightness group."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import to_rgb
+
+    levels = sorted(BRIGHTNESS_LEVELS)
+    labels = [f"{level}%" for level in levels]
+    by_level = {int(row["brightness_pct"]): row for row in error_rows}
+    row_colors = ("#79BE98", "#E9A15B", "#628FD0", "#DF8580")
+    totals = [int(by_level[level]["total"]) for level in levels]
+    dataset = "validation" if split == "val" else "test"
+    if len(set(totals)) == 1:
+        subtitle = f"{totals[0]:,} {dataset} images per brightness level"
+    else:
+        subtitle = f"{dataset.capitalize()} images: " + ", ".join(
+            f"{level}% ({total:,})" for level, total in zip(levels, totals)
+        )
+    fig, ax = plt.subplots(figsize=(9.2, 6.3))
+    fig.subplots_adjust(left=0.13, right=0.87, top=0.83, bottom=0.26)
+    fig.suptitle("Error Pattern Heatmap" + (" (Validation)" if split == "val" else ""),
+                 y=0.96, fontsize=15, weight="semibold", color="#253449")
+    ax.set_title(subtitle, fontsize=11, pad=10, color="#37465A")
+    cells = np.ones((len(OUTCOMES), len(levels), 3))
+    for i, (column, color) in enumerate(zip(OUTCOME_COLUMNS, row_colors)):
+        counts = [int(by_level[level][column]) for level in levels]
+        for j, count in enumerate(counts):
+            # *** Scale shading within each row so rare errors remain visible. ***
+            strength = 0.2 + 0.8 * count / max(1, max(counts))
+            cells[i, j] -= strength * (1 - np.array(to_rgb(color)))
+            percentage = 100 * count / totals[j]
+            ax.text(j, i, f"{count:,}\n({percentage:.2f}%)", ha="center", va="center", fontsize=13, color="#192430")
+    ax.imshow(cells, aspect="auto", interpolation="nearest")
+    ax.set_xticks(range(len(levels)), labels)
+    ax.set_yticks(range(len(OUTCOMES)), OUTCOMES)
+    ax.set_xticks(np.arange(-0.5, len(levels)), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(OUTCOMES)), minor=True)
+    ax.grid(which="minor", color="white", linewidth=2)
+    ax.tick_params(which="both", length=0)
+    ax.spines[:].set_visible(False)
+    ax.set_xlabel("Input brightness", labelpad=5)
+    fig.text(0.30, 0.145, "Both Correct: Both models predict correctly.\n"
+             "Corrected Error: Baseline wrong, Augmented correct.", fontsize=9.5, linespacing=1.5, va="top", ha="center")
+    fig.text(0.70, 0.145, "New Error: Baseline correct, Augmented wrong.\n"
+             "Both Wrong: Both models predict incorrectly.", fontsize=9.5, linespacing=1.5, va="top", ha="center")
+    fig.text(0.5, 0.043, "Cells show image counts and percentages. "
+             "Color intensity is relative within each row, not across categories.",
+             fontsize=9, color="#37465A", ha="center")
     fig.savefig(output / "error_distribution.png", dpi=240)
     plt.close(fig)
 
@@ -450,7 +500,7 @@ def export_results(output, predictions, records, preprocess, split):
         write_csv(stage / "predictions.csv", PREDICTION_FIELDS, predictions)
         write_csv(stage / "accuracy_summary.csv", ACCURACY_FIELDS, accuracy_rows)
         write_csv(stage / "error_analysis.csv", ERROR_FIELDS, error_rows)
-        save_charts(stage, accuracy_rows, error_rows, split)
+        refresh_reports(stage)
         examples = stage / "error_examples"
         save_examples(examples, predictions, records, preprocess, split)
         for path in stage.iterdir():
@@ -466,6 +516,7 @@ def export_results(output, predictions, records, preprocess, split):
                     example.replace(destination / filename)
                 else:
                     (destination / filename).unlink(missing_ok=True)
+    (output / "accuracy_comparison.png").unlink(missing_ok=True)
     return accuracy_rows, error_rows
 
 
