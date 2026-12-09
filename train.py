@@ -31,9 +31,8 @@ REDUCE_LR_PATIENCE = 3
 
 
 def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
     parser = argparse.ArgumentParser(
-        description="Train the base CNN on GTSRB (part B only, no test set)."
+        description="Train the base CNN on GTSRB."
     )
     parser.add_argument(
         "--data-dir",
@@ -65,11 +64,6 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_split(records: list, name: str, chunk_size: int = 4000) -> tuple:
-    """Turn (path, label) records into arrays, a few thousand images at a time.
-
-    Loading in chunks keeps the peak memory low and prints the progress, so a
-    slow hard disk does not look like a frozen program.
-    """
     width, height = IMAGE_SIZE
     images = np.empty((len(records), height, width, 3), dtype=np.float32)
     labels = np.empty(len(records), dtype=np.int64)
@@ -85,7 +79,6 @@ def load_split(records: list, name: str, chunk_size: int = 4000) -> tuple:
 
 
 def class_weights(labels: np.ndarray) -> dict:
-    """Give rare sign classes a bigger weight, the dataset is quite unbalanced."""
     counts = np.bincount(labels, minlength=NUM_CLASSES).astype(np.float64)
     counts[counts == 0] = 1.0
     weights = len(labels) / (NUM_CLASSES * counts)
@@ -93,7 +86,6 @@ def class_weights(labels: np.ndarray) -> dict:
 
 
 def make_callbacks() -> list:
-    """Save the best model and stop when the validation score stops growing."""
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     CURVE_DIR.mkdir(parents=True, exist_ok=True)
     return [
@@ -121,7 +113,6 @@ def make_callbacks() -> list:
 
 
 def plot_history(history, output_path: Path) -> None:
-    """Draw the accuracy and the loss curves of train and validation."""
     epochs = range(1, len(history.history["loss"]) + 1)
 
     figure, axes = plt.subplots(1, 2, figsize=(11, 4))
@@ -147,7 +138,6 @@ def plot_history(history, output_path: Path) -> None:
 
 
 def main() -> None:
-    """Load the data and train the model. The test set is left to member D."""
     args = parse_args()
     data_dir = Path(args.data_dir)
     if not data_dir.is_absolute():
@@ -209,7 +199,6 @@ def main() -> None:
     print(f"best validation accuracy : {best_val * 100:.2f}%")
     print(f"model saved to           : {MODEL_PATH}")
     print(f"curves saved to          : {CURVE_DIR / 'base_training_curves.png'}")
-    print("the test set is not used here, part D evaluates the saved model")
     print("=" * 60)
 
 
