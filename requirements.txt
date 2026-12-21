@@ -1,0 +1,4 @@
+tensorflow-cpu; platform_system != "Darwin"
+tensorflow; platform_system == "Darwin"
+numpy
+Pillow
